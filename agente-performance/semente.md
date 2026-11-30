@@ -117,7 +117,7 @@ deploy/deploy.sh ~/guara-ops/Agente_Performance origin/main agente-performance/d
 **Depois de publicar:**
 - `vm 'free -m'`: precisa ter mais de 300 MB *available*.
 - `/health` deve responder 200.
-- `https://feq.vitoraugolis.com.br` (ATENA) deve responder 200.
+- `https://feq.guaramedia.com.br` (ATENA) deve responder 200.
 
 **Rollback:**
 - A versão anterior fica em `/home/guara/<app>.old`, com o commit em `REVISION`.
