@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Liga no VPS da FEQ o que já tiver segredo no .env. Pode rodar de novo: só liga o que estiver pronto.
+# Liga na VM Google da Guará o que já tiver segredo no .env. Pode rodar de novo: só liga o que estiver pronto.
 #   ~/guara-ops/deploy/ligar.sh            liga serviços + timers e faz a carga inicial dos dados
 #   ~/guara-ops/deploy/ligar.sh sem-carga  pula a carga inicial
 # ponytail: a carga inicial usa a janela padrão dos scripts mais --dias 90; histórico maior, rodar à mão.
 set -euo pipefail
-ssh -i ~/.ssh/oracle-b.key -o IdentitiesOnly=yes -o BatchMode=yes -o ServerAliveInterval=15 ubuntu@144.33.22.236 \
+ssh -i ~/.ssh/oracle-b.key -o IdentitiesOnly=yes -o BatchMode=yes -o ServerAliveInterval=15 ubuntu@34.148.79.198 \
   "CARGA=${1:-com-carga} bash -s" <<'REMOTE'
 set -uo pipefail
 P=/home/guara/guara-performance/agente-performance/.env
@@ -46,7 +46,7 @@ if tem $P SLACK_BOT_TOKEN && tem $P SLACK_SIGNING_SECRET && tem $P GEMINI_API_KE
   sleep 5; curl -s -o /dev/null -w "  /health interno: %{http_code}\n" 127.0.0.1:8102/health
 else echo "guara-performance: falta SLACK_BOT_TOKEN, SLACK_SIGNING_SECRET ou GEMINI_API_KEY"; fi
 
-echo "--- Atena: $(systemctl is-active atena) | $(free -m | awk '/Mem/{print $7}') MB disponíveis"
+echo "--- $(free -m | awk '/Mem/{print $7}') MB disponíveis"
 REMOTE
 curl -s -o /dev/null -w "feq.vitoraugolis.com.br: %{http_code}\n" --max-time 20 https://feq.vitoraugolis.com.br/
-curl -s -o /dev/null -w "guara /health público: %{http_code}\n" --max-time 20 https://guara.144.33.22.236.sslip.io/health
+curl -s -o /dev/null -w "guara /health público: %{http_code}\n" --max-time 20 https://guara.34.148.79.198.sslip.io/health
