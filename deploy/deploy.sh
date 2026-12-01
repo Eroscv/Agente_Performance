@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Publica um repo da Guará no VPS da FEQ num commit fixo, como usuário guara (sem sudo).
+# Publica um repo da Guará na VM Google da Guará (34.148.79.198) num commit fixo, como usuário guara (sem sudo).
 #   deploy.sh <pasta-do-clone> <commit> [requirements.txt] [nome-do-app pathspec...]
 #   Com pathspecs, publica só esses caminhos (guara-performance tem padrão abaixo).
 # Código vai por git archive (nunca o working tree, nunca token no servidor).
@@ -10,7 +10,7 @@
 #   Padrões por app abaixo; sobrescreva por variável de ambiente. SEM_PORTAO=1 pula o portão (diga por quê no PR).
 set -euo pipefail
 SRC=$1; REV=$(git -C "$SRC" rev-parse --verify "$2^{commit}"); REQ=${3:-requirements.txt}
-APP=${4:-$(basename "$SRC")}; PATHS=("${@:5}"); HOST=ubuntu@144.33.22.236
+APP=${4:-$(basename "$SRC")}; PATHS=("${@:5}"); HOST=ubuntu@34.148.79.198
 case $APP in
   guara-performance)
     # o bot importa landing_page: sem ela o deploy de 18/11 caiu na volta automática (ModuleNotFoundError)
@@ -41,7 +41,7 @@ git -C "$SRC" archive --format=tar "$REV" ${PATHS[@]+-- "${PATHS[@]}"} | "${SSH[
 "${SSH[@]}" "sudo -u guara bash -s" <<REMOTE
 set -euo pipefail
 D=/home/guara/$APP; rm -rf \$D.new; mkdir -p \$D.new; tar -x -C \$D.new -f $TMP
-if [ -d \$D/.venv ]; then cp -a \$D/.venv \$D.new/.venv; else python3 -m venv \$D.new/.venv; fi
+if [ -d \$D/.venv ]; then cp -a \$D/.venv \$D.new/.venv; else /opt/python/cpython-3.12.3-linux-x86_64-gnu/bin/python3.12 -m venv \$D.new/.venv; fi  # python3 da VM é 3.14; as venvs são 3.12 (uv)
 \$D.new/.venv/bin/python -m pip -q install --disable-pip-version-check -r \$D.new/$REQ
 echo $REV > \$D.new/REVISION
 REMOTE

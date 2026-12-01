@@ -1,7 +1,12 @@
-# Kit de deploy do VPS 1 (VPS da FEQ, 144.33.22.236)
+# Kit de deploy da VM Google da Guará (34.148.79.198)
 
 Versionado aqui pela AUD-02: antes vivia só no Mac (`~/guara-ops/deploy`). Em 17/11/2026 as units e o
 `backup_guara.py` daqui eram idênticos (sha256) aos instalados em `/etc/systemd/system/` e `/home/guara/shim/`.
+
+**01/12/2026: os sistemas da Guará saíram da VM Oracle da FEQ (`144.33.22.236`) para a VM Google `34.148.79.198`**
+(e2-micro, Ubuntu 26.10, mesma chave `oracle-b.key`, usuário `ubuntu`). O `python3` dela é 3.14; as venvs usam o
+Python 3.12.3 instalado pelo `uv` em `/opt/python`. O endereço antigo `guara.144.33.22.236.sslip.io` continua
+valendo (o Caddy da Oracle repassa para o Google), então o Slack não precisou mudar.
 
 | Arquivo | Vai para | O que é |
 |---|---|---|
