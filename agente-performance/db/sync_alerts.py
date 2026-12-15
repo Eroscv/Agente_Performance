@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import sqlite3
 import time
 from pathlib import Path
@@ -200,6 +201,12 @@ def registrar_resultado(
         logger.debug("[SyncAlert] erro interno: %s", exc)
 
 
+def _sem_url(erro: str) -> str:
+    """'403 GET https://bigquery.googleapis.com/...?location=US: Access Denied: ...' → '403 Access Denied: ...'.
+    A URL do google-api-core ocupa ~150 caracteres e o corte do aviso deixava só ela, sem o motivo."""
+    return re.sub(r"\b(GET|POST|PUT|PATCH|DELETE) https?://\S+?: ", "", erro)
+
+
 def falhas_desde(ts: float) -> list[dict]:
     """Clientes e fontes que terminaram em erro desde ts (epoch): os que seguem falhando nesta carga."""
     rows = _get_db().execute(
@@ -225,5 +232,5 @@ if __name__ == "__main__":
     import sys
     desde = float(sys.argv[sys.argv.index("--desde") + 1])
     for f in falhas_desde(desde):
-        erro = " ".join((f["ultimo_erro"] or "").split())[:150].replace("\\", "/").replace('"', "'")
+        erro = _sem_url(" ".join((f["ultimo_erro"] or "").split()))[:150].replace("\\", "/").replace('"', "'")
         print(f"• {f['cliente_key']} / {f['plataforma']}: {erro}\\n", end="")
