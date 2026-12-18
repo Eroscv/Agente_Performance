@@ -605,7 +605,7 @@ def carregar_meta(account_id: str, dias: int = 30, append: bool = False,
     except Exception as _sync_exc:
         try:
             from db.sync_alerts import registrar_resultado
-            registrar_resultado(cliente_key, "meta", sucesso=False, erro=str(_sync_exc))
+            registrar_resultado(cliente_key, "meta", sucesso=False, erro=_sync_exc)
         except Exception:
             pass
         raise

@@ -274,7 +274,7 @@ def carregar_gads(customer_id: str, dias: int = 30, append: bool = False,
     except Exception as _sync_exc:
         try:
             from db.sync_alerts import registrar_resultado
-            registrar_resultado(cliente_key, "google", sucesso=False, erro=str(_sync_exc))
+            registrar_resultado(cliente_key, "google", sucesso=False, erro=_sync_exc)
         except Exception:
             pass
         raise
