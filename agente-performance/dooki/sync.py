@@ -423,7 +423,7 @@ def main():
             erros += 1
             logger.error("[%s] ❌ Sync Yampi falhou: %s", loja["nome"], e)
             if not args.dry_run:
-                registrar_resultado(loja["nome"], "yampi", sucesso=False, erro=str(e))
+                registrar_resultado(loja["nome"], "yampi", sucesso=False, erro=e)
     if erros:
         raise SystemExit(1)
 

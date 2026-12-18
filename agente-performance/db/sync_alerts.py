@@ -129,7 +129,7 @@ def registrar_resultado(
     cliente_key: str,
     plataforma: str,
     sucesso: bool,
-    erro: Optional[str] = None,
+    erro: "str | BaseException | None" = None,
 ) -> None:
     """
     Registra resultado de um sync e dispara alerta Slack se necessário.
@@ -138,8 +138,10 @@ def registrar_resultado(
         cliente_key: ex 'source_of'
         plataforma:  'meta' | 'google' | 'shopify'
         sucesso:     True se sync ok, False se falhou
-        erro:        mensagem de erro (só quando sucesso=False)
+        erro:        mensagem ou a própria exceção (só quando sucesso=False); exceção vira _motivo(erro)
     """
+    if isinstance(erro, BaseException):
+        erro = _motivo(erro)
     # Registro no BigQuery (ingestao.log_cargas_fontes): separa "zero vendas" de "carga falhou".
     try:
         from db.bq_writer import write_log_carga
@@ -201,10 +203,23 @@ def registrar_resultado(
         logger.debug("[SyncAlert] erro interno: %s", exc)
 
 
+def _motivo(exc: BaseException) -> str:
+    """Texto do erro sem a URL e, se for HTTP do requests, com o corpo da resposta.
+    '403 Client Error: Forbidden for url: https://loja/admin/...' não diz o motivo; o corpo diz
+    ('[API] API Access has been disabled', escopo faltando etc.)."""
+    import requests
+    texto = _sem_url(str(exc))
+    resp = getattr(exc, "response", None)
+    if isinstance(exc, requests.HTTPError) and resp is not None and resp.text:
+        texto += " — " + " ".join(resp.text.split())[:200]
+    return texto
+
+
 def _sem_url(erro: str) -> str:
     """'403 GET https://bigquery.googleapis.com/...?location=US: Access Denied: ...' → '403 Access Denied: ...'.
     A URL do google-api-core ocupa ~150 caracteres e o corte do aviso deixava só ela, sem o motivo."""
-    return re.sub(r"\b(GET|POST|PUT|PATCH|DELETE) https?://\S+?: ", "", erro)
+    erro = re.sub(r"\b(GET|POST|PUT|PATCH|DELETE) https?://\S+?: ", "", erro)
+    return re.sub(r" for url: https?://\S+", "", erro)  # requests: '403 Client Error: Forbidden for url: ...'
 
 
 def falhas_desde(ts: float) -> list[dict]:

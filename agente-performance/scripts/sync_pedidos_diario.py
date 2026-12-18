@@ -362,7 +362,7 @@ def main():
         except Exception as exc:
             erros += 1
             logger.error("[%s] ❌ Sync pedidos falhou: %s", key, exc)
-            registrar_resultado(key, "pedidos", sucesso=False, erro=str(exc))
+            registrar_resultado(key, "pedidos", sucesso=False, erro=exc)
 
     logger.info("Sync pedidos concluído: %d pedidos processados, %d cliente(s) com erro", total, erros)
     sys.exit(1 if erros else 0)

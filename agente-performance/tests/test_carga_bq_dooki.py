@@ -103,3 +103,19 @@ def test_aviso_mostra_o_motivo_do_403_e_nao_a_url():
     assert "Access" not in erro[:150]  # o bug: o corte do aviso só tinha a URL
     assert _sem_url(erro) == f"403 {MOTIVO}"
     assert _sem_url("timeout") == "timeout"
+
+
+def test_aviso_do_403_da_shopify_traz_o_corpo_e_nao_a_url():
+    # 18/12/2026: pod_kombucha e botica com a API da loja desativada; o aviso só tinha a URL
+    import requests
+    from db.sync_alerts import _motivo
+    resp = requests.Response()
+    resp.status_code, resp.reason = 403, "Forbidden"
+    resp.url = "https://d5bead-1b.myshopify.com/admin/api/2024-01/orders.json?limit=250&status=any"
+    resp._content = b'{"errors":"[API] API Access has been disabled"}'
+    try:
+        resp.raise_for_status()
+    except requests.HTTPError as exc:
+        motivo = _motivo(exc)
+    assert motivo == '403 Client Error: Forbidden — {"errors":"[API] API Access has been disabled"}'
+    assert _motivo(Forbidden(URL_403 + MOTIVO)) == f"403 {MOTIVO}"  # erro do BigQuery: sem corpo repetido
