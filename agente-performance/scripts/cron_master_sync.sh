@@ -10,7 +10,8 @@
 # tudo fica registrado no log.
 #
 # Fallback: etapa que falha é tentada de novo (SYNC_TENTATIVAS, padrão 3, com
-# SYNC_ESPERA_S segundos entre tentativas, padrão 120). Se alguma etapa terminar
+# SYNC_ESPERA_S segundos entre tentativas, padrão 120), salvo se sair com código 3
+# (repetir não resolve: conta como falha na primeira). Se alguma etapa terminar
 # falhando, o script sai com código 1 e, se SLACK_BOT_TOKEN e SLACK_ALERT_CHANNEL estiverem no ambiente
 # ou no .env, avisa no Slack quais etapas falharam e, por cliente e fonte, quem seguiu em erro
 # (fluxograma: bigquery/docs/carga_fluxo.md). Carga sem falha também avisa
@@ -63,6 +64,12 @@ run_step() {
             return 0
         fi
         log "❌ $desc FALHOU (exit $rc)"
+        # exit 3: falha que repetir não resolve (ex.: checagem de qualidade acusando fonte parada).
+        if [ "$rc" -eq 3 ]; then
+            log "❌ $desc: nova tentativa não resolve — seguindo para próxima etapa"
+            FALHAS+=("$desc")
+            return 0
+        fi
         if [ "$tentativa" -lt "$SYNC_TENTATIVAS" ]; then
             sleep "$SYNC_ESPERA_S"
         fi
