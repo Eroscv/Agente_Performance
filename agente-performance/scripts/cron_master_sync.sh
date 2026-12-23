@@ -136,7 +136,7 @@ run_step "Sync Google Ads" python3 scripts/sync_gads_diario.py --dias 8
 # 5. Meta Ads (requer META_ACCESS_TOKEN configurado — falha graciosamente se vazio)
 run_step "Sync Meta Ads" python3 scripts/sync_meta_diario.py --dias 8
 
-# 6. Yampi/Dooki (POD Kombucha: poddi, pod-kombucha, pod8).
+# 6. Yampi/Dooki (POD Kombucha: poddi e pod-kombucha).
 #    45 dias: reprocessa pedidos que mudaram de status (pago → cancelado/estornado).
 run_step "Sync Dooki/Yampi" python3 -m dooki.sync --dias 45
 

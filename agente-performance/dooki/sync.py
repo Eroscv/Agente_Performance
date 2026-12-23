@@ -5,11 +5,14 @@ Sincroniza pedidos (por pedido, não mais por total diário) das lojas
 Yampi/Dooki da POD Kombucha para:
   - SQLite local (tabela: dooki_pedidos, por loja)
   - BigQuery (guara-db.guara_performance.dooki_pedidos — uma linha por
-    pedido, coluna `loja` identifica poddi/pod_kombucha/pod8)
+    pedido, coluna `loja` identifica poddi/pod_kombucha)
 
-A POD Kombucha vende em 3 lojas Yampi/Dooki separadas (poddi, pod_kombucha,
-pod8). Cada pedido é upsertado por (loja, order_id) — se o status mudar
-depois (paid → on_carriage → delivered, ou → cancelled), a próxima
+A POD Kombucha vende em 2 lojas Yampi/Dooki separadas (poddi e pod_kombucha).
+A pod8 saiu da carga em 23/12/2026: nunca teve pedido e a API passou a
+responder 403, o que derrubava a etapa inteira.
+
+Cada pedido é upsertado por (loja, order_id) — se o status mudar depois
+(paid → on_carriage → delivered, ou → cancelled), a próxima
 sincronização só atualiza aquele pedido no lugar, nunca perde o histórico
 do dia (era exatamente isso que acontecia quando a gente só gravava o
 total agregado por dia).
@@ -32,7 +35,7 @@ e-mail na poddi) vive no gold, ver bigquery/scripts/gold/proc_load_gold.sql.
 Uso:
   python3 -m dooki.sync --dias 30
   python3 -m dooki.sync --dias 30 --dry-run
-  python3 -m dooki.sync --dias 30 --loja pod8
+  python3 -m dooki.sync --dias 30 --loja poddi
 """
 
 import argparse
@@ -79,13 +82,6 @@ LOJAS = [
         "base_url_env": "DOOKI_POD_KOMBUCHA_BASE_URL",
         "token_env":    "DOOKI_POD_KOMBUCHA_USER_TOKEN",
         "secret_env":   "DOOKI_POD_KOMBUCHA_USER_SECRET_KEY",
-    },
-    {
-        "nome":         "pod8",
-        "base_url_env": "DOOKI_POD8_BASE_URL",
-        # pod8 usa o mesmo token/secret da loja poddi (mesma conta Dooki/Yampi)
-        "token_env":    "DOOKI_PODDI_USER_TOKEN",
-        "secret_env":   "DOOKI_PODDI_USER_SECRET_KEY",
     },
 ]
 
