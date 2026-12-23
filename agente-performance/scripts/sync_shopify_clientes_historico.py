@@ -204,7 +204,7 @@ if __name__ == "__main__":
     try:
         main()
     except (Exception, SystemExit) as exc:  # SystemExit: store/token ausentes
-        erro = str(exc) if isinstance(exc, Exception) else "store/token não configurados"
+        erro = exc if isinstance(exc, Exception) else "store/token não configurados"
         registrar_resultado(CLIENTE, "shopify_clientes", sucesso=False, erro=erro)
         raise
     registrar_resultado(CLIENTE, "shopify_clientes", sucesso=True)

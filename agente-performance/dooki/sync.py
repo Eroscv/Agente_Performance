@@ -47,6 +47,8 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import requests
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
 from dotenv import load_dotenv
 from google.cloud import bigquery as bq
 from google.oauth2 import service_account as _sa
@@ -103,6 +105,21 @@ def _headers(token: str, secret: str) -> dict:
     }
 
 
+def _sessao() -> requests.Session:
+    """Sessão com nova tentativa por página: queda de conexão, timeout, 429 ou 5xx no meio da paginação
+    (14/12/2026: poddi caiu na página 34 e a loja inteira foi perdida) espera 2, 4, 8, 16, 32 s e repete
+    só aquela página. Respeita Retry-After."""
+    retry = Retry(total=5, backoff_factor=2, status_forcelist=(429, 500, 502, 503, 504),
+                  allowed_methods=("GET",), raise_on_status=False)
+    s = requests.Session()
+    s.mount("https://", HTTPAdapter(max_retries=retry))
+    s.mount("http://", HTTPAdapter(max_retries=retry))
+    return s
+
+
+MAX_PAGINAS = 99
+
+
 def buscar_pedidos(base_url: str, token: str, secret: str,
                     data_inicio: date, data_fim: date) -> list[dict]:
     """
@@ -120,10 +137,11 @@ def buscar_pedidos(base_url: str, token: str, secret: str,
     data_inicio_str = data_inicio.isoformat()
     data_fim_str    = data_fim.isoformat()
     headers = _headers(token, secret)
+    sessao  = _sessao()
 
-    for page in range(1, 100):  # max 99 páginas
+    for page in range(1, MAX_PAGINAS + 1):
         url = f"{base_url}/orders?page={page}&limit={limit}&include=status,transactions"
-        r = requests.get(url, headers=headers, timeout=30)
+        r = sessao.get(url, headers=headers, timeout=60)
         if r.status_code == 400:
             break
         r.raise_for_status()
@@ -148,6 +166,9 @@ def buscar_pedidos(base_url: str, token: str, secret: str,
         if passou_inicio or (last_date and last_date < data_inicio_str):
             break
         time.sleep(0.1)
+    else:
+        # Antes saía calado com o período pela metade
+        raise RuntimeError(f"{MAX_PAGINAS} páginas sem chegar a {data_inicio_str}: período incompleto, nada gravado")
 
     return pedidos
 
@@ -294,29 +315,27 @@ def salvar_bigquery(client: bq.Client, rows: list[dict], loja: str) -> int:
 
     _ensure_table(client)
 
-    try:
-        staging_id = f"{BQ_PROJECT}.{BQ_DATASET}._staging_dooki_pedidos_{loja}"
-        job_config = bq.LoadJobConfig(write_disposition="WRITE_TRUNCATE", schema=BQ_SCHEMA)
-        client.load_table_from_json(rows, staging_id, job_config=job_config).result()
+    # Sem try/except: o erro do BigQuery (ex.: 403 com o motivo) sobe até o sync_loja e vai para o alerta,
+    # em vez de virar "BigQuery não gravou" sem causa.
+    staging_id = f"{BQ_PROJECT}.{BQ_DATASET}._staging_dooki_pedidos_{loja}"
+    job_config = bq.LoadJobConfig(write_disposition="WRITE_TRUNCATE", schema=BQ_SCHEMA)
+    client.load_table_from_json(rows, staging_id, job_config=job_config).result()
 
-        set_clause = ", ".join(f"{c} = S.{c}" for c in NAO_CHAVE)
-        merge_sql = f"""
-        MERGE `{BQ_PROJECT}.{BQ_DATASET}.{BQ_TABLE}` T
-        USING `{staging_id}` S
-        ON T.loja = S.loja AND T.order_id = S.order_id
-        WHEN MATCHED THEN
-          UPDATE SET {set_clause}
-        WHEN NOT MATCHED THEN
-          INSERT ({', '.join(NOMES)}) VALUES ({', '.join('S.' + c for c in NOMES)})
-        """
-        client.query(merge_sql).result()
-        client.delete_table(staging_id, not_found_ok=True)
+    set_clause = ", ".join(f"{c} = S.{c}" for c in NAO_CHAVE)
+    merge_sql = f"""
+    MERGE `{BQ_PROJECT}.{BQ_DATASET}.{BQ_TABLE}` T
+    USING `{staging_id}` S
+    ON T.loja = S.loja AND T.order_id = S.order_id
+    WHEN MATCHED THEN
+      UPDATE SET {set_clause}
+    WHEN NOT MATCHED THEN
+      INSERT ({', '.join(NOMES)}) VALUES ({', '.join('S.' + c for c in NOMES)})
+    """
+    client.query(merge_sql).result()
+    client.delete_table(staging_id, not_found_ok=True)  # na falha fica; o próximo WRITE_TRUNCATE sobrescreve
 
-        logger.info("[BQ] ✅ %d pedidos upsert em %s (loja=%s)", len(rows), BQ_TABLE, loja)
-        return len(rows)
-    except Exception as e:
-        logger.error("[BQ] Exceção (loja=%s): %s", loja, e)
-        return 0
+    logger.info("[BQ] ✅ %d pedidos upsert em %s (loja=%s)", len(rows), BQ_TABLE, loja)
+    return len(rows)
 
 
 # ── Main ──────────────────────────────────────────────────────────────────────
@@ -360,10 +379,7 @@ def sync_loja(client: bq.Client | None, loja: dict, data_ini: date, data_fim: da
     logger.info("[%s] SQLite: %d pedidos salvos em %s", nome, n_sqlite, DB_PATH)
 
     if client is not None:
-        n_bq = salvar_bigquery(client, rows, nome)
-        logger.info("[%s] BigQuery: %d pedidos upsert", nome, n_bq)
-        if n_bq == 0:  # salvar_bigquery engole a exceção e devolve 0
-            raise RuntimeError(f"BigQuery não gravou os {len(rows)} pedidos")
+        salvar_bigquery(client, rows, nome)
 
 
 def main():
@@ -403,7 +419,7 @@ def main():
             erros += 1
             logger.error("[%s] ❌ Sync Yampi falhou: %s", loja["nome"], e)
             if not args.dry_run:
-                registrar_resultado(loja["nome"], "yampi", sucesso=False, erro=str(e))
+                registrar_resultado(loja["nome"], "yampi", sucesso=False, erro=e)
     if erros:
         raise SystemExit(1)
 

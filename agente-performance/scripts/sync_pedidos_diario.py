@@ -323,12 +323,12 @@ def sync_cliente(cliente_key: str, date_start: date, date_end: date) -> int:
     salvar_raw("raw_shopify_pedidos", ["cliente", "order_id"],
                [{"cliente": cliente_key, "order_id": p["id"], "payload": _sem_endereco(p)} for p in pedidos_raw])
 
-    # _insert devolve 0 se gravou; erro aqui antes só virava warning e a etapa saía OK
+    # levantar=True: a exceção do BigQuery (ex.: 403 e o motivo) chega ao alerta; antes virava "não gravou" sem causa
     from db.bq_writer import enabled, _insert
     if enabled():
         for tabela, linhas in (("pedidos_diario", rows), ("pedido_itens", itens)):
-            if _insert(tabela, linhas, f"{tabela}/{cliente_key}") != 0:
-                raise RuntimeError(f"BigQuery não gravou {tabela}")
+            if _insert(tabela, linhas, f"{tabela}/{cliente_key}", levantar=True) != 0:
+                raise RuntimeError(f"BigQuery não gravou {tabela}: erro no load da tabela temporária (ver log)")
 
     # Recalcula novo_cliente para todo o histórico do cliente
     n_updated = _atualizar_novo_cliente_bq(cliente_key)
@@ -362,7 +362,7 @@ def main():
         except Exception as exc:
             erros += 1
             logger.error("[%s] ❌ Sync pedidos falhou: %s", key, exc)
-            registrar_resultado(key, "pedidos", sucesso=False, erro=str(exc))
+            registrar_resultado(key, "pedidos", sucesso=False, erro=exc)
 
     logger.info("Sync pedidos concluído: %d pedidos processados, %d cliente(s) com erro", total, erros)
     sys.exit(1 if erros else 0)

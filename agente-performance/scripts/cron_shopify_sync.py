@@ -106,7 +106,7 @@ def sync_cliente(cfg: dict, dias: int, full: bool) -> bool:
         logger.error("[%s] ❌ Sync falhou: %s", cliente_key, e)
         try:
             from db.sync_alerts import registrar_resultado
-            registrar_resultado(cliente_key, "shopify", sucesso=False, erro=str(e))
+            registrar_resultado(cliente_key, "shopify", sucesso=False, erro=e)
         except Exception:
             pass
         return False

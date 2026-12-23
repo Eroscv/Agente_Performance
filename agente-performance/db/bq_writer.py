@@ -42,14 +42,14 @@ def _client():
     return _BQ_CLIENT
 
 
-def _insert(table_id: str, rows: list[dict], desc: str) -> int:
+def _insert(table_id: str, rows: list[dict], desc: str, levantar: bool = False) -> int:
     """
     Faz MERGE (upsert) no BQ usando uma tabela temporária.
     Garante que não há duplicatas na tabela destino.
     
     Para ads_diario: chave única = (cliente, plataforma, data, campaign_id, adset_id, ad_id)
     Para shopify_diario: chave única = (cliente, data)
-    Retorna número de erros.
+    Retorna número de erros. Com levantar=True a exceção do BigQuery sobe (com o motivo) em vez de virar -1.
     """
     if not rows or not enabled():
         return 0
@@ -167,6 +167,8 @@ def _insert(table_id: str, rows: list[dict], desc: str) -> int:
         return 0
     except Exception as exc:
         logger.warning("[BQ] %s — falha silenciosa: %s", desc, exc)
+        if levantar:
+            raise
         return -1
 
 
