@@ -34,6 +34,7 @@ from scripts import cron_shopify_sync, qualidade_dados, sync_gads_diario, sync_m
 log = logging.getLogger("ciclo_3h")
 CLIENTES = ("source_of", "pod_kombucha")
 DADOS = BASE_DIR / "data" / "performance"
+from utils.pausa import shopify_pausada  # noqa: E402
 TOLERANCIA = 0.20  # desvio aceito contra o plano antes de alertar
 DIAS_CONFERIDOS = 3  # dias fechados comparados com a API
 # sync cobre hoje + os dias conferidos: com 2 dias, conversão tardia do Google nos dias mais antigos só
@@ -50,6 +51,8 @@ def _sincronizar(cfg: dict) -> list[str]:
         etapas = [("Meta", lambda: sync_meta_diario.sync_cliente(cli, cfg[cli], DIAS_SYNC)),
                   ("Google Ads", lambda: sync_gads_diario.sync_cliente(cli, cfg[cli], DIAS_SYNC)),
                   ("Shopify", lambda: cron_shopify_sync.sync_cliente(shopify[cli], 2, False))]
+        if shopify_pausada(cli):
+            etapas = etapas[:2]
         for nome, rodar in etapas:
             try:
                 ok = rodar()
@@ -91,7 +94,8 @@ def _frescor(cfg: dict) -> list[str]:
     ontem = (hoje_brt() - timedelta(days=1)).isoformat()
     return [f"{cli}: {nome} parado em {ult or 'vazio'} (esperado ≥ {ontem})"
             for cli in CLIENTES for nome, db, tab in _tabelas(cli, cfg)
-            if (ult := _max_data(db, tab)) < ontem]
+            if not (nome == "Shopify" and shopify_pausada(cli))
+            and (ult := _max_data(db, tab)) < ontem]
 
 
 def _real(cli: str, plat: str, ini: date, fim: date) -> dict:

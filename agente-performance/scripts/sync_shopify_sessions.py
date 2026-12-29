@@ -404,7 +404,9 @@ def main():
         )
         date_end = ontem
 
+    from utils.pausa import shopify_pausada
     clientes = [args.cliente] if args.cliente else list(_CLIENT_CFG)
+    clientes = [k for k in clientes if not shopify_pausada(k)]  # SHOPIFY_PAUSADAS
 
     sucessos = erros = 0
     for key in clientes:

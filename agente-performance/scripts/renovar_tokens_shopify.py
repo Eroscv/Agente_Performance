@@ -44,7 +44,11 @@ def gravar(texto_env: str, chave: str, valor: str) -> str:
 
 def main() -> int:
     texto, falhas = ENV_FILE.read_text(), []
+    from utils.pausa import shopify_pausada
     for rotulo, loja, cid, segredo, chave in _lojas():
+        if shopify_pausada(rotulo):
+            print(f"[{rotulo}] pausada (SHOPIFY_PAUSADAS) — sem renovar")
+            continue
         if not (cid and segredo):
             falhas.append(f"{rotulo}: client_id/secret ausentes")
             continue

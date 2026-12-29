@@ -113,7 +113,12 @@ def sync_cliente(cfg: dict, dias: int, full: bool) -> bool:
 
 
 def main(dias: int = 8, full: bool = False, cliente: str = None) -> None:
+    from utils.pausa import shopify_pausada
     clientes = [c for c in CLIENTES_SHOPIFY if not cliente or c["key"] == cliente]
+    for c in clientes:
+        if shopify_pausada(c["key"]):
+            logger.info("[%s] pausada (SHOPIFY_PAUSADAS) — pulando", c["key"])
+    clientes = [c for c in clientes if not shopify_pausada(c["key"])]
     if not clientes:
         logger.error("Cliente '%s' não encontrado em CLIENTES_SHOPIFY.", cliente)
         sys.exit(1)
