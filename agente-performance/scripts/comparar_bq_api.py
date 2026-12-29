@@ -143,6 +143,7 @@ def main() -> int:
     inicio = fim - timedelta(days=args.dias - 1)
     dados_bq = banco(bq, inicio, fim)
 
+    from utils.pausa import shopify_pausada
     clientes = json.loads((BASE_DIR / "clientes.json").read_text())["clientes"]
     agora = datetime.now(timezone.utc).isoformat()
     linhas, falhas = [], []
@@ -155,6 +156,8 @@ def main() -> int:
                   ("shopify", "shopify", "pedidos_pagos", lambda c=plat.get("shopify", {}), k=cliente: shopify_api(k, c, inicio, fim))]
         for fonte, chave, metrica, buscar in fontes:
             if not plat.get(chave, {}).get("ativo"):
+                continue
+            if fonte == "shopify" and shopify_pausada(cliente):
                 continue
             try:
                 api = buscar()

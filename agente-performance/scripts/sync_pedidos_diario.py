@@ -353,7 +353,9 @@ def main():
                  date_end - timedelta(days=args.dias - 1)
 
     from db.sync_alerts import registrar_resultado
+    from utils.pausa import shopify_pausada
     clientes = [args.cliente] if args.cliente else list(_CLIENT_CFG)
+    clientes = [k for k in clientes if not shopify_pausada(k)]  # SHOPIFY_PAUSADAS
     total = erros = 0
     for key in clientes:
         try:
