@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import sqlite3
 import time
 from pathlib import Path
@@ -32,6 +33,8 @@ ALERTS_DB = BASE_DIR / "data" / "logs" / "sync_alerts.db"
 
 FALHAS_PARA_ALERTAR = int(os.getenv("SYNC_ALERT_AFTER_FAILURES", "2"))
 COOLDOWN_SEGUNDOS   = int(os.getenv("SYNC_ALERT_COOLDOWN_S", "3600"))   # 1h
+# Mesmo erro de novo (ex.: loja com a API desativada): um aviso por dia, não a cada hora.
+COOLDOWN_REPETIDO_S = int(os.getenv("SYNC_ALERT_REPEAT_COOLDOWN_S", "86400"))  # 24h
 
 _conn: Optional[sqlite3.Connection] = None
 
@@ -58,6 +61,11 @@ def _get_db() -> sqlite3.Connection:
         """)
         _conn.commit()
     return _conn
+
+
+def _assinatura(erro: Optional[str]) -> str:
+    """Erro sem a query da URL (datas mudam a cada rodada): o mesmo problema dá a mesma assinatura."""
+    return re.sub(r"\?\S*", "", erro or "").strip()[:200]
 
 
 def _get_state(db: sqlite3.Connection, cliente_key: str, plataforma: str) -> sqlite3.Row:
@@ -177,9 +185,11 @@ def registrar_resultado(
 
         # Verifica se deve alertar
         tempo_desde_ultimo = agora - (state["ultimo_alerta"] or 0)
+        repetido = state["ultimo_status"] == "erro" and _assinatura(state["ultimo_erro"]) == _assinatura(erro)
+        cooldown = COOLDOWN_REPETIDO_S if repetido else COOLDOWN_SEGUNDOS
         deve_alertar = (
             novas_falhas >= FALHAS_PARA_ALERTAR
-            and tempo_desde_ultimo >= COOLDOWN_SEGUNDOS
+            and tempo_desde_ultimo >= cooldown
         )
 
         if deve_alertar:
@@ -193,7 +203,7 @@ def registrar_resultado(
             logger.warning(
                 "[SyncAlert] %s/%s — falha %d/%d (cooldown: %.0fs restantes)",
                 cliente_key, plataforma, novas_falhas, FALHAS_PARA_ALERTAR,
-                max(0, COOLDOWN_SEGUNDOS - tempo_desde_ultimo),
+                max(0, cooldown - tempo_desde_ultimo),
             )
 
     except Exception as exc:
