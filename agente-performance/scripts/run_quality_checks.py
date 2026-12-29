@@ -41,6 +41,12 @@ def _consultas(arquivo: Path) -> list[str]:
     return [q.strip() for q in sem_comentarios.split(";") if q.strip()]
 
 
+def _pausada(linha) -> bool:
+    from utils.pausa import FONTES_SHOPIFY, lojas_pausadas
+    d = dict(linha.items())
+    return d.get("cliente") in lojas_pausadas() and d.get("fonte") in FONTES_SHOPIFY
+
+
 def main() -> int:
     from google.cloud import bigquery
     bq = bigquery.Client(project=PROJECT)
@@ -48,7 +54,8 @@ def main() -> int:
     checks, falhas = [], []
     for camada, dataset in CAMADAS.items():
         for n, consulta in enumerate(_consultas(TESTS / f"quality_checks_{camada}.sql"), start=1):
-            linhas_falha = len(list(bq.query(consulta).result()))
+            # Loja pausada (SHOPIFY_PAUSADAS) não conta como falha de carga (gold_check_13)
+            linhas_falha = sum(1 for r in bq.query(consulta).result() if not _pausada(r))
             eixo = f"{camada}_check_{n:02d}"
             checks.append({
                 "checagem_id": str(uuid.uuid4()), "tabela": dataset, "eixo": eixo,

@@ -142,6 +142,11 @@ def main():
     args = parser.parse_args()
 
     if args.status:
+        sys.path.insert(0, str(Path(__file__).parent.parent))
+        from utils.pausa import shopify_pausada
+        if shopify_pausada("pod_kombucha"):
+            print("⏸️  Loja pausada (SHOPIFY_PAUSADAS) — sem verificar token")
+            sys.exit(0)
         token = get_current_token()
         if not token:
             print("❌ Nenhum token configurado no .env")

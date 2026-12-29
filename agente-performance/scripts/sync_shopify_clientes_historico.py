@@ -172,6 +172,11 @@ def main():
     parser.add_argument("--dias", type=int, default=45, help="Janela de pedidos (máx. 60; padrão: 45)")
     args = parser.parse_args()
 
+    from utils.pausa import shopify_pausada
+    if shopify_pausada(CLIENTE):
+        logger.info("%s pausada (SHOPIFY_PAUSADAS) — nada a fazer", CLIENTE)
+        return False
+
     store = os.environ.get("SHOPIFY_POD_STORE", "").strip()
     token = os.environ.get("SHOPIFY_POD_TOKEN", "").strip()
     if not store or not token:
@@ -202,9 +207,14 @@ def main():
 if __name__ == "__main__":
     from db.sync_alerts import registrar_resultado
     try:
-        main()
-    except (Exception, SystemExit) as exc:  # SystemExit: store/token ausentes
-        erro = str(exc) if isinstance(exc, Exception) else "store/token não configurados"
-        registrar_resultado(CLIENTE, "shopify_clientes", sucesso=False, erro=erro)
+        if main() is False:  # pausada: sem registro de carga
+            sys.exit(0)
+    except SystemExit as exc:
+        if exc.code == 0:
+            raise
+        registrar_resultado(CLIENTE, "shopify_clientes", sucesso=False, erro="store/token não configurados")
+        raise
+    except Exception as exc:
+        registrar_resultado(CLIENTE, "shopify_clientes", sucesso=False, erro=str(exc))
         raise
     registrar_resultado(CLIENTE, "shopify_clientes", sucesso=True)
